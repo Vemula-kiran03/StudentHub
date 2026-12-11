@@ -31,7 +31,7 @@ function App() {
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
@@ -41,7 +41,7 @@ function App() {
     year: ""
   });
 
-  // Fetch students from MongoDB
+  // Fetch students for refresh after Add, Edit or Delete
   const fetchStudents = async () => {
     try {
       setLoading(true);
@@ -62,8 +62,39 @@ function App() {
     }
   };
 
+  // Initial student loading
   useEffect(() => {
-    fetchStudents();
+    const controller = new AbortController();
+
+    const loadInitialStudents = async () => {
+      try {
+        const response = await fetch(API_URL, {
+          signal: controller.signal
+        });
+
+        if (!response.ok) {
+          throw new Error("Unable to fetch students");
+        }
+
+        const data = await response.json();
+
+        if (!controller.signal.aborted) {
+          setStudents(data);
+        }
+      } catch (err) {
+        if (err.name !== "AbortError" && !controller.signal.aborted) {
+          setError(err.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInitialStudents();
+
+    return () => controller.abort();
   }, []);
 
   // Reset form
@@ -316,7 +347,9 @@ function App() {
             <div className="student-section">
               <h2>Recent Student Records</h2>
 
-              {students.length === 0 ? (
+              {loading ? (
+                <p>Loading students...</p>
+              ) : students.length === 0 ? (
                 <p>No student records available.</p>
               ) : (
                 <div className="table-container">
